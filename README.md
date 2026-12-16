@@ -46,3 +46,23 @@ Open the PBIX in Power BI Desktop. Update CSV source paths in Power Query if nee
 
 ## Data and attribution
 The four CSV datasets contain fictional practice data, not the original tutorial dataset. This educational project follows Jacek Polewski (ChallengeJP), *How to Build a Financial Planning and Analysis Dashboard in Microsoft Power BI*, with implementation corrections, scenario testing and documentation. No affiliation or endorsement is implied. Verify redistribution permissions before publishing third-party materials.
+
+## Dashboard previews
+
+### 1. Historical Financial Statements
+![Actuals](screenshots/01_Actuals.png)
+
+### 2. Operating Expenses and Payroll Analysis
+![Analysis](screenshots/02_Analysis.png)
+
+### 3. Profit and Loss Forecast (2026–2030)
+![P&L Forecast](screenshots/03_PL_Forecast.png)
+
+### 4. Cash Flow, Debt and Balance Sheet Forecast
+![Cash Flow and Debt](screenshots/04_Cash_Flow_and_Debt.png)
+
+### 5. Financial Model Validation
+![Forecast Validation](screenshots/05_Forecast_Validation.png)
+
+### 6. Power BI Data Model
+![Data Model](screenshots/06_Data_Model.jpg)
