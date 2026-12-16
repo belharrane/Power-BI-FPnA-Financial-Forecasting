@@ -1,0 +1,169 @@
+createOrReplace
+
+	ref table Measures_Table
+		measure 'PL Amount' = SUM ( pnl_daily_2025[Amount] )
+			displayFolder: Actuals
+
+		measure 'Revenue' =
+				CALCULATE(
+				    [PL Amount],
+				    ALL(DimPL_Account),
+				    DimPL_Account[Account] = "Revenue"
+				)
+			displayFolder: Actuals
+
+		measure 'COGS' =
+				CALCULATE(
+				    [PL Amount],
+				    ALL(DimPL_Account),
+				    DimPL_Account[Account] = "COGS"
+				)
+			displayFolder: Actuals
+
+		measure 'Opex' =
+				CALCULATE(
+				    [PL Amount],
+				    ALL(DimPL_Account),
+				    DimPL_Account[Account] = "Opex"
+				)
+			displayFolder: Actuals
+
+		measure 'Payroll Cost' =
+				CALCULATE (
+				    [PL Amount],
+				    KEEPFILTERS (
+				        DimPL_Subcategory[Subcategory] = "Payroll (incl. taxes/benefits/bonus accrual)"
+				        )
+				    )
+			displayFolder: Actuals
+
+		measure 'Opex ex Payroll' = [Opex] - [Payroll Cost]
+			displayFolder: Actuals
+
+		measure 'D&A' =
+				CALCULATE(
+				    [PL Amount],
+				    ALL(DimPL_Account),
+				    DimPL_Account[Account] = "D&A"
+				)
+			displayFolder: Actuals
+
+		measure 'Income Tax Expense' =
+				CALCULATE(
+				    [PL Amount],
+				    ALL(DimPL_Account),
+				    DimPL_Account[Account] = "Tax"
+				)
+			displayFolder: Actuals
+
+		measure 'Interest Expense' =
+				CALCULATE(
+				    [PL Amount],
+				    ALL(DimPL_Account),
+				    DimPL_Account[Account] = "Interest"
+				)
+			displayFolder: Actuals
+
+		measure 'Headcount (EOP)' =
+				VAR _eop = MAX('Calendar'[Date])
+				RETURN
+				CALCULATE(
+				    DISTINCTCOUNT(payroll_roster_2025[EmployeeID]),
+				    REMOVEFILTERS('Calendar'),
+				    payroll_roster_2025[HireDate] <= _eop, OR( ISBLANK(payroll_roster_2025[TerminationDate]), payroll_roster_2025[TerminationDate] > _eop
+				        )
+				    )
+			displayFolder: Actuals
+
+		measure 'Gross Profit' = [Revenue] + [COGS]
+			displayFolder: Actuals
+
+		measure 'EBITDA' = [Gross Profit] + [Opex]
+			displayFolder: Actuals
+
+		measure 'EBIT' = [EBITDA] + [D&A]
+			displayFolder: Actuals
+
+		measure 'Net Income' = [EBIT] + [Income Tax Expense] + [Interest Expense]
+			displayFolder: Actuals
+
+		measure 'Cost per Employee' = DIVIDE ( [Payroll Cost], [Headcount (EOP)] )
+			displayFolder: Actuals
+
+		measure 'Revenue per Employee' = DIVIDE ( [Revenue], [Headcount (EOP)] )
+			displayFolder: Actuals
+
+		measure 'CF Amount' = SUM ( cash_flow_monthly_2025[Amount] )
+			displayFolder: Actuals
+
+		measure 'CFO' =
+				CALCULATE(
+				    [CF Amount],
+				    ALL(DimCF_Category),
+				    DimCF_Category[Category] = "Operating"
+				)
+			displayFolder: Actuals
+
+		measure 'CFI' =
+				CALCULATE(
+				    [CF Amount],
+				    ALL(DimCF_Category),
+				    DimCF_Category[Category] = "Investing"
+				)
+			displayFolder: Actuals
+
+		measure 'CFF' =
+				CALCULATE(
+				    [CF Amount],
+				    ALL(DimCF_Category),
+				    DimCF_Category[Category] = "Financing"
+				)
+			displayFolder: Actuals
+
+		measure 'Capex' =
+				CALCULATE(
+				    [CF Amount],
+				    ALL(DimCF_Category),
+				    DimCF_Category[Category] = "Investing"
+				)
+			displayFolder: Actuals
+
+		measure 'BS Amount (Monthly)' = SUM ( balance_sheet_monthly_2025[Amount] )
+			displayFolder: Actuals
+
+		measure 'BS Amount' =
+				VAR _month = MAX('Calendar'[MonthStart])
+				RETURN
+				    CALCULATE(
+				        [BS Amount (Monthly)],
+				        ALL('Calendar'),
+				        'Calendar'[MonthStart] = _month
+				    )
+			displayFolder: Actuals
+
+		measure 'BS Total Assets' =
+				CALCULATE(
+				    [BS Amount],
+				    DimBS_Category[Section] = "Assets",
+				    ALL(DimBS_Category[Category])
+				)
+			displayFolder: Actuals
+
+		measure 'BS Total Liabilities' =
+				CALCULATE(
+				    [BS Amount],
+				    DimBS_Category[Section] = "Liabilities",
+				    ALL(DimBS_Category[Category])
+				)
+			displayFolder: Actuals
+
+		measure 'BS Total Equity' =
+				CALCULATE(
+				    [BS Amount],
+				    DimBS_Category[Section] = "Equity",
+				    ALL(DimBS_Category[Category])
+				)
+			displayFolder: Actuals
+
+		measure 'BS Balance Check' = [BS Total Assets] - [BS Total Liabilities] - [BS Total Equity]
+			displayFolder: Actuals

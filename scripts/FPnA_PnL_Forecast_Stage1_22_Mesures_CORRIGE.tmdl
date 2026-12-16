@@ -1,0 +1,147 @@
+createOrReplace
+
+	ref table Measures_Table
+		measure 'Last Actual Date' =
+				CALCULATE ( MAX ( 'Calendar'[Date] ), REMOVEFILTERS ( 'Calendar' ), 'Calendar'[IsActual] = TRUE() )
+			displayFolder: Forecast\P&L
+
+		measure 'Last Actual Year' =
+				YEAR ( [Last Actual Date] )
+			displayFolder: Forecast\P&L
+
+		measure 'Last Actual Month' =
+				DATE ( YEAR ( [Last Actual Date] ), MONTH ( [Last Actual Date] ), 1 )
+			displayFolder: Forecast\P&L
+
+		measure 'Forecast Start Month' =
+				EDATE ( [Last Actual Month], 1 )
+			displayFolder: Forecast\P&L
+
+		measure 'Is Actual Month' =
+				MIN ( 'Calendar'[MonthStart] ) <= [Last Actual Month]
+			displayFolder: Forecast\P&L
+
+		measure 'Revenue Base (Last 3 Actual Months Avg)' =
+				VAR _last = [Last Actual Date]
+				VAR _start = EOMONTH ( _last, -3 ) + 1
+				RETURN
+				DIVIDE ( CALCULATE ( SUM ( pnl_daily_2025[Amount] ), ALL ( pnl_daily_2025 ), pnl_daily_2025[Account] = "Revenue", pnl_daily_2025[Date] >= _start, pnl_daily_2025[Date] <= _last ), 3 )
+			displayFolder: Forecast\P&L
+
+		measure 'Revenue Forecast (only)' =
+				VAR _g = [Revenue % Value]
+				VAR _base = [Revenue Base (Last 3 Actual Months Avg)]
+				VAR _lastYear = [Last Actual Year]
+				RETURN
+				SUMX ( VALUES ( 'Calendar'[MonthStart] ),
+				VAR _y = YEAR ( 'Calendar'[MonthStart] )
+				VAR _m = MONTH ( 'Calendar'[MonthStart] )
+				RETURN IF ( _y <= _lastYear, BLANK(), _base * ( 1 + _g * _m / 12 ) * POWER ( 1 + _g, _y - _lastYear - 1 ) )
+				)
+			displayFolder: Forecast\P&L
+
+		measure 'COGS Base (Last 3 Actual Months Avg)' =
+				VAR _last = [Last Actual Date]
+				VAR _start = EOMONTH ( _last, -3 ) + 1
+				RETURN
+				DIVIDE ( CALCULATE ( SUM ( pnl_daily_2025[Amount] ), ALL ( pnl_daily_2025 ), pnl_daily_2025[Account] = "COGS", pnl_daily_2025[Date] >= _start, pnl_daily_2025[Date] <= _last ), 3 )
+			displayFolder: Forecast\P&L
+
+		measure 'COGS Forecast (only)' =
+				VAR _g = [COGS % Value]
+				VAR _base = [COGS Base (Last 3 Actual Months Avg)]
+				VAR _lastYear = [Last Actual Year]
+				RETURN
+				SUMX ( VALUES ( 'Calendar'[MonthStart] ),
+				VAR _y = YEAR ( 'Calendar'[MonthStart] )
+				VAR _m = MONTH ( 'Calendar'[MonthStart] )
+				RETURN IF ( _y <= _lastYear, BLANK(), _base * ( 1 + _g * _m / 12 ) * POWER ( 1 + _g, _y - _lastYear - 1 ) )
+				)
+			displayFolder: Forecast\P&L
+
+		measure 'Headcount Base (Dec Actual)' =
+				VAR _last = [Last Actual Month]
+				RETURN CALCULATE ( [Headcount (EOP)], REMOVEFILTERS ( 'Calendar' ), 'Calendar'[MonthStart] = _last )
+			displayFolder: Forecast\P&L
+
+		measure 'Headcount Forecast (only)' =
+				VAR _g = [Headcount % Value]
+				VAR _base = [Headcount Base (Dec Actual)]
+				VAR _lastY = [Last Actual Year]
+				RETURN
+				SUMX ( VALUES ( 'Calendar'[MonthStart] ),
+				VAR _y = YEAR ( 'Calendar'[MonthStart] )
+				VAR _m = MONTH ( 'Calendar'[MonthStart] )
+				VAR _yearOffset = _y - _lastY - 1
+				VAR _startHC = _base * POWER ( 1 + _g, _yearOffset )
+				VAR _endHC = _base * POWER ( 1 + _g, _yearOffset + 1 )
+				RETURN IF ( _y <= _lastY, BLANK(), ROUND ( _startHC + ( _endHC - _startHC ) * _m / 12, 0 ) )
+				)
+			displayFolder: Forecast\P&L
+
+		measure 'Salary per Head (Base 3M Avg)' =
+				VAR _last = [Last Actual Date]
+				VAR _start = EOMONTH ( _last, -3 ) + 1
+				VAR _pay3M = CALCULATE ( SUM ( pnl_daily_2025[Amount] ), ALL ( pnl_daily_2025 ), pnl_daily_2025[Subcategory] = "Payroll (incl. taxes/benefits/bonus accrual)", pnl_daily_2025[Date] >= _start, pnl_daily_2025[Date] <= _last )
+				VAR _months = CALCULATETABLE ( VALUES ( 'Calendar'[MonthStart] ), REMOVEFILTERS ( 'Calendar' ), 'Calendar'[Date] >= _start, 'Calendar'[Date] <= _last )
+				VAR _avgHC = AVERAGEX ( _months, VAR _monthEnd = EOMONTH ( 'Calendar'[MonthStart], 0 ) RETURN CALCULATE ( DISTINCTCOUNT ( payroll_roster_2025[EmployeeID] ), ALL ( payroll_roster_2025 ), payroll_roster_2025[HireDate] <= _monthEnd, ISBLANK ( payroll_roster_2025[TerminationDate] ) || payroll_roster_2025[TerminationDate] > _monthEnd ) )
+				RETURN DIVIDE ( DIVIDE ( _pay3M, 3 ), _avgHC )
+			displayFolder: Forecast\P&L
+
+		measure 'Salary per Head Forecast (only)' =
+				VAR _g = [Salary % Value]
+				VAR _base = [Salary per Head (Base 3M Avg)]
+				VAR _lastY = [Last Actual Year]
+				RETURN
+				SUMX ( VALUES ( 'Calendar'[MonthStart] ),
+				VAR _y = YEAR ( 'Calendar'[MonthStart] )
+				VAR _m = MONTH ( 'Calendar'[MonthStart] )
+				RETURN IF ( _y <= _lastY, BLANK(), _base * ( 1 + _g * _m / 12 ) * POWER ( 1 + _g, _y - _lastY - 1 ) )
+				)
+			displayFolder: Forecast\P&L
+
+		measure 'Payroll Forecast (only)' =
+				SUMX ( VALUES ( 'Calendar'[MonthStart] ), [Headcount Forecast (only)] * [Salary per Head Forecast (only)] )
+			displayFolder: Forecast\P&L
+
+		measure 'Opex ex Payroll Base (3M Avg)' =
+				VAR _last = [Last Actual Date]
+				VAR _start = EOMONTH ( _last, -3 ) + 1
+				RETURN DIVIDE ( CALCULATE ( SUM ( pnl_daily_2025[Amount] ), ALL ( pnl_daily_2025 ), pnl_daily_2025[Account] = "Opex", pnl_daily_2025[Subcategory] <> "Payroll (incl. taxes/benefits/bonus accrual)", pnl_daily_2025[Date] >= _start, pnl_daily_2025[Date] <= _last ), 3 )
+			displayFolder: Forecast\P&L
+
+		measure 'Opex ex Payroll Forecast (only)' =
+				VAR _g = [Opex % Value]
+				VAR _base = [Opex ex Payroll Base (3M Avg)]
+				VAR _lastY = [Last Actual Year]
+				RETURN
+				SUMX ( VALUES ( 'Calendar'[MonthStart] ),
+				VAR _y = YEAR ( 'Calendar'[MonthStart] )
+				VAR _m = MONTH ( 'Calendar'[MonthStart] )
+				RETURN IF ( _y <= _lastY, BLANK(), _base * ( 1 + _g * _m / 12 ) * POWER ( 1 + _g, _y - _lastY - 1 ) )
+				)
+			displayFolder: Forecast\P&L
+
+		measure 'Revenue (Actual+Forecast)' =
+				[Revenue] + [Revenue Forecast (only)]
+			displayFolder: Forecast\P&L
+
+		measure 'COGS (Actual+Forecast)' =
+				[COGS] + [COGS Forecast (only)]
+			displayFolder: Forecast\P&L
+
+		measure 'Payroll (Actual+Forecast)' =
+				[Payroll Cost] + [Payroll Forecast (only)]
+			displayFolder: Forecast\P&L
+
+		measure 'Opex ex Payroll (Actual+Forecast)' =
+				[Opex ex Payroll] + [Opex ex Payroll Forecast (only)]
+			displayFolder: Forecast\P&L
+
+		measure 'Gross Profit (Actual+Forecast)' =
+				[Revenue (Actual+Forecast)] + [COGS (Actual+Forecast)]
+			displayFolder: Forecast\P&L
+
+		measure 'EBITDA (Actual+Forecast)' =
+				[Gross Profit (Actual+Forecast)] + [Opex ex Payroll (Actual+Forecast)] + [Payroll (Actual+Forecast)]
+			displayFolder: Forecast\P&L

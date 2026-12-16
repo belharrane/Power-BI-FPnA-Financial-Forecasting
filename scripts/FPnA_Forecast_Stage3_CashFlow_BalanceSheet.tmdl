@@ -1,0 +1,225 @@
+createOrReplace
+
+	ref table Measures_Table
+
+		measure 'AP Balance (Actual+Forecast)' = 
+				VAR _month = MAX ( 'Calendar'[MonthStart] )
+				VAR _last = [Last Actual Month]
+				RETURN IF ( _month <= _last,
+				    CALCULATE ( [BS Amount], REMOVEFILTERS ( 'Calendar' ), REMOVEFILTERS ( DimBS_Category ), DimBS_Category[Category] = "Accounts Payable", 'Calendar'[MonthStart] = _month ),
+				    VAR _opex = CALCULATE ( [Opex ex Payroll (Actual+Forecast)], REMOVEFILTERS ( 'Calendar' ), 'Calendar'[MonthStart] = _month )
+				    VAR _cogs = CALCULATE ( [COGS (Actual+Forecast)], REMOVEFILTERS ( 'Calendar' ), 'Calendar'[MonthStart] = _month )
+				    RETURN -( _opex + _cogs ) * [Payable % of Opex Value]
+				)
+			displayFolder: Forecast\Working Capital
+			formatString: #,0.00;(#,0.00);–
+
+		measure 'Accounts Payable (Actual+Forecast) EOP' = 
+				VAR _month = MAX ( 'Calendar'[MonthStart] )
+				RETURN CALCULATE ( [AP Balance (Actual+Forecast)], REMOVEFILTERS ( 'Calendar' ), 'Calendar'[MonthStart] = _month )
+			displayFolder: Forecast\Balance Sheet
+			formatString: #,0.00;(#,0.00);–
+
+		measure 'AR Balance (Actual+Forecast)' = 
+				VAR _month = MAX ( 'Calendar'[MonthStart] )
+				VAR _last = [Last Actual Month]
+				RETURN IF ( _month <= _last,
+				    CALCULATE ( [BS Amount], REMOVEFILTERS ( 'Calendar' ), REMOVEFILTERS ( DimBS_Category ), DimBS_Category[Category] = "Accounts Receivable", 'Calendar'[MonthStart] = _month ),
+				    VAR _rev = CALCULATE ( [Revenue (Actual+Forecast)], REMOVEFILTERS ( 'Calendar' ), 'Calendar'[MonthStart] = _month )
+				    RETURN _rev * [Receivable % of Revenue Value]
+				)
+			displayFolder: Forecast\Working Capital
+			formatString: #,0.00;(#,0.00);–
+
+		measure 'Accounts Receivable (Actual+Forecast) EOP' = 
+				VAR _month = MAX ( 'Calendar'[MonthStart] )
+				RETURN CALCULATE ( [AR Balance (Actual+Forecast)], REMOVEFILTERS ( 'Calendar' ), 'Calendar'[MonthStart] = _month )
+			displayFolder: Forecast\Balance Sheet
+			formatString: #,0.00;(#,0.00);–
+
+		measure 'ΔAccounts Payable (Forecast only)' = 
+				VAR _last = [Last Actual Month]
+				RETURN SUMX ( VALUES ( 'Calendar'[MonthStart] ),
+				    VAR _month = 'Calendar'[MonthStart]
+				    VAR _prev = EDATE ( _month, -1 )
+				    VAR _curAP = CALCULATE ( [AP Balance (Actual+Forecast)], REMOVEFILTERS ( 'Calendar' ), 'Calendar'[MonthStart] = _month )
+				    VAR _prevAP = CALCULATE ( [AP Balance (Actual+Forecast)], REMOVEFILTERS ( 'Calendar' ), 'Calendar'[MonthStart] = _prev )
+				    RETURN IF ( _month > _last, _curAP - _prevAP, 0 )
+				)
+			displayFolder: Forecast\Working Capital
+			formatString: #,0.00;(#,0.00);–
+
+		measure 'ΔAccounts Receivable (Forecast only)' = 
+				VAR _last = [Last Actual Month]
+				RETURN SUMX ( VALUES ( 'Calendar'[MonthStart] ),
+				    VAR _month = 'Calendar'[MonthStart]
+				    VAR _prev = EDATE ( _month, -1 )
+				    VAR _curAR = CALCULATE ( [AR Balance (Actual+Forecast)], REMOVEFILTERS ( 'Calendar' ), 'Calendar'[MonthStart] = _month )
+				    VAR _prevAR = CALCULATE ( [AR Balance (Actual+Forecast)], REMOVEFILTERS ( 'Calendar' ), 'Calendar'[MonthStart] = _prev )
+				    RETURN IF ( _month > _last, _curAR - _prevAR, 0 )
+				)
+			displayFolder: Forecast\Working Capital
+			formatString: #,0.00;(#,0.00);–
+
+		measure 'CFO (Forecast only)' = 
+				VAR _last = [Last Actual Month]
+				RETURN SUMX ( VALUES ( 'Calendar'[MonthStart] ),
+				    VAR _month = 'Calendar'[MonthStart]
+				    RETURN IF ( _month <= _last, 0,
+				        CALCULATE ( [Net Income (Actual+Forecast)] )
+				        - CALCULATE ( [D&A (Actual+Forecast)] )
+				        - CALCULATE ( [ΔAccounts Receivable (Forecast only)] )
+				        + CALCULATE ( [ΔAccounts Payable (Forecast only)] )
+				    )
+				)
+			displayFolder: Forecast\Cash Flow
+			formatString: #,0.00;(#,0.00);–
+
+		measure 'CFI (Forecast only)' = [Capex (Forecast Only)]
+			displayFolder: Forecast\Cash Flow
+			formatString: #,0.00;(#,0.00);–
+
+		measure 'CFF (Forecast only)' = [Debt Draw Amount (Month)] + [Debt Principal Repayment (Month)]
+			displayFolder: Forecast\Cash Flow
+			formatString: #,0.00;(#,0.00);–
+
+		measure 'CFO (Actual+Forecast)' = [CFO] + [CFO (Forecast only)]
+			displayFolder: Forecast\Cash Flow
+			formatString: #,0.00;(#,0.00);–
+
+		measure 'CFI (Actual+Forecast)' = [CFI] + [CFI (Forecast only)]
+			displayFolder: Forecast\Cash Flow
+			formatString: #,0.00;(#,0.00);–
+
+		measure 'CFF (Actual+Forecast)' = [CFF] + [CFF (Forecast only)]
+			displayFolder: Forecast\Cash Flow
+			formatString: #,0.00;(#,0.00);–
+
+		measure 'ΔCash (Actual+Forecast)' = [CFO (Actual+Forecast)] + [CFI (Actual+Forecast)] + [CFF (Actual+Forecast)]
+			displayFolder: Forecast\Cash Flow
+			formatString: #,0.00;(#,0.00);–
+
+		measure 'CF Amount (Actual+Forecast)' = 
+				VAR _category = SELECTEDVALUE ( DimCF_Category[Category] )
+				VAR _last = [Last Actual Month]
+				RETURN SUMX ( VALUES ( 'Calendar'[MonthStart] ),
+				    VAR _month = 'Calendar'[MonthStart]
+				    RETURN IF ( _month <= _last,
+				        CALCULATE ( [CF Amount] ),
+				        SWITCH ( _category,
+				            "Operating", CALCULATE ( [CFO (Forecast only)] ),
+				            "Investing", CALCULATE ( [CFI (Forecast only)] ),
+				            "Financing", CALCULATE ( [CFF (Forecast only)] ),
+				            "Net", CALCULATE ( [CFO (Forecast only)] + [CFI (Forecast only)] + [CFF (Forecast only)] ),
+				            BLANK()
+				        )
+				    )
+				)
+			displayFolder: Forecast\Cash Flow
+			formatString: #,0.00;(#,0.00);–
+
+		measure 'BS Amount (Last Actual EOP)' = 
+				VAR _last = [Last Actual Month]
+				RETURN CALCULATE ( [BS Amount], REMOVEFILTERS ( 'Calendar' ), 'Calendar'[MonthStart] = _last )
+			displayFolder: Forecast\Balance Sheet
+			formatString: #,0.00;(#,0.00);–
+
+		measure 'Cash (Actual+Forecast) EOP' = 
+				VAR _month = MAX ( 'Calendar'[MonthStart] )
+				VAR _last = [Last Actual Month]
+				VAR _cashActual = CALCULATE ( [BS Amount], REMOVEFILTERS ( 'Calendar' ), REMOVEFILTERS ( DimBS_Category ), DimBS_Category[Category] = "Cash", 'Calendar'[MonthStart] = MIN ( _month, _last ) )
+				VAR _futureMonths = FILTER ( ALL ( 'Calendar'[MonthStart] ), 'Calendar'[MonthStart] > _last && 'Calendar'[MonthStart] <= _month )
+				VAR _delta = SUMX ( _futureMonths, CALCULATE ( [ΔCash (Actual+Forecast)] ) )
+				RETURN IF ( _month <= _last, _cashActual,
+				    CALCULATE ( [BS Amount], REMOVEFILTERS ( 'Calendar' ), REMOVEFILTERS ( DimBS_Category ), DimBS_Category[Category] = "Cash", 'Calendar'[MonthStart] = _last ) + _delta
+				)
+			displayFolder: Forecast\Balance Sheet
+			formatString: #,0.00;(#,0.00);–
+
+		measure 'Paid-in Capital (Actual+Forecast) EOP' = 
+				VAR _month = MAX ( 'Calendar'[MonthStart] )
+				VAR _last = [Last Actual Month]
+				RETURN CALCULATE ( [BS Amount], REMOVEFILTERS ( 'Calendar' ), REMOVEFILTERS ( DimBS_Category ), DimBS_Category[Category] = "Paid-in Capital", 'Calendar'[MonthStart] = MIN ( _month, _last ) )
+			displayFolder: Forecast\Balance Sheet
+			formatString: #,0.00;(#,0.00);–
+
+		measure 'Net PPE (Actual+Forecast) EOP' = 
+				VAR _month = MAX ( 'Calendar'[MonthStart] )
+				VAR _last = [Last Actual Month]
+				VAR _initial = CALCULATE ( [BS Amount], REMOVEFILTERS ( 'Calendar' ), REMOVEFILTERS ( DimBS_Category ), DimBS_Category[Category] = "Net PPE", 'Calendar'[MonthStart] = MIN ( _month, _last ) )
+				VAR _months = FILTER ( ALL ( 'Calendar'[MonthStart] ), 'Calendar'[MonthStart] > _last && 'Calendar'[MonthStart] <= _month )
+				VAR _movement = SUMX ( _months, CALCULATE ( -[Capex (Forecast Only)] + [Existing PPE Depreciation (Forecast Only)] + [New Capex Depreciation (Month)] ) )
+				RETURN IF ( _month <= _last, _initial, _initial + _movement )
+			displayFolder: Forecast\Balance Sheet
+			formatString: #,0.00;(#,0.00);–
+
+		measure 'Retained Earnings (Actual+Forecast) EOP' = 
+				VAR _month = MAX ( 'Calendar'[MonthStart] )
+				VAR _last = [Last Actual Month]
+				VAR _base = CALCULATE ( [BS Amount], REMOVEFILTERS ( 'Calendar' ), REMOVEFILTERS ( DimBS_Category ), DimBS_Category[Category] = "Retained Earnings", 'Calendar'[MonthStart] = MIN ( _month, _last ) )
+				VAR _months = FILTER ( ALL ( 'Calendar'[MonthStart] ), 'Calendar'[MonthStart] > _last && 'Calendar'[MonthStart] <= _month )
+				VAR _income = SUMX ( _months, CALCULATE ( [Net Income (Actual+Forecast)] ) )
+				RETURN IF ( _month <= _last, _base, _base + _income )
+			displayFolder: Forecast\Balance Sheet
+			formatString: #,0.00;(#,0.00);–
+
+		measure 'Debt (Actual+Forecast) EOP' = 
+				VAR _month = MAX ( 'Calendar'[MonthStart] )
+				VAR _last = [Last Actual Month]
+				RETURN IF ( _month <= _last,
+				    CALCULATE ( [BS Amount], REMOVEFILTERS ( 'Calendar' ), REMOVEFILTERS ( DimBS_Category ), DimBS_Category[Category] = "Debt", 'Calendar'[MonthStart] = _month ),
+				    CALCULATE ( [Debt Closing Balance (EoM)], REMOVEFILTERS ( 'Calendar' ), 'Calendar'[MonthStart] = _month )
+				)
+			displayFolder: Forecast\Debt
+			formatString: #,0.00;(#,0.00);–
+
+		measure 'BS Amount (Actual+Forecast – per Category)' = 
+				VAR _cat = SELECTEDVALUE ( DimBS_Category[Category] )
+				RETURN SWITCH ( _cat,
+				    "Cash", [Cash (Actual+Forecast) EOP],
+				    "Accounts Receivable", [Accounts Receivable (Actual+Forecast) EOP],
+				    "Net PPE", [Net PPE (Actual+Forecast) EOP],
+				    "Accounts Payable", [Accounts Payable (Actual+Forecast) EOP],
+				    "Debt", [Debt (Actual+Forecast) EOP],
+				    "Paid-in Capital", [Paid-in Capital (Actual+Forecast) EOP],
+				    "Retained Earnings", [Retained Earnings (Actual+Forecast) EOP],
+				    BLANK()
+				)
+			displayFolder: Forecast\Balance Sheet
+			formatString: #,0.00;(#,0.00);–
+
+		measure 'BS Amount (Actual+Forecast)' = SUMX ( VALUES ( DimBS_Category[Category] ), [BS Amount (Actual+Forecast – per Category)] )
+			displayFolder: Forecast\Balance Sheet
+			formatString: #,0.00;(#,0.00);–
+
+		measure 'BS Forecast Balance Check' = 
+				VAR _assets = CALCULATE ( [BS Amount (Actual+Forecast)], REMOVEFILTERS ( DimBS_Category ), DimBS_Category[Section] = "Assets" )
+				VAR _liabilities = CALCULATE ( [BS Amount (Actual+Forecast)], REMOVEFILTERS ( DimBS_Category ), DimBS_Category[Section] = "Liabilities" )
+				VAR _equity = CALCULATE ( [BS Amount (Actual+Forecast)], REMOVEFILTERS ( DimBS_Category ), DimBS_Category[Section] = "Equity" )
+				RETURN _assets - _liabilities - _equity
+			displayFolder: Forecast\Balance Sheet
+			formatString: #,0.00;(#,0.00);–
+
+		measure 'Debt Opening Balance (Annual)' = 
+				VAR _first = MIN ( 'Calendar'[MonthStart] )
+				RETURN CALCULATE ( [Debt Opening Balance (BoM)], REMOVEFILTERS ( 'Calendar' ), 'Calendar'[MonthStart] = _first )
+			displayFolder: Forecast\Debt
+			formatString: #,0.00;(#,0.00);–
+
+		measure 'Debt Closing Balance (Annual)' = 
+				VAR _lastMonth = MAX ( 'Calendar'[MonthStart] )
+				RETURN CALCULATE ( [Debt Closing Balance (EoM)], REMOVEFILTERS ( 'Calendar' ), 'Calendar'[MonthStart] = _lastMonth )
+			displayFolder: Forecast\Debt
+			formatString: #,0.00;(#,0.00);–
+
+		measure 'Debt Draw (Annual)' = [Debt Draw Amount (Month)]
+			displayFolder: Forecast\Debt
+			formatString: #,0.00;(#,0.00);–
+
+		measure 'Debt Principal (Annual)' = [Debt Principal Repayment (Month)]
+			displayFolder: Forecast\Debt
+			formatString: #,0.00;(#,0.00);–
+
+		measure 'Debt Interest (Annual)' = [Debt Interest Amount (Month)]
+			displayFolder: Forecast\Debt
+			formatString: #,0.00;(#,0.00);–

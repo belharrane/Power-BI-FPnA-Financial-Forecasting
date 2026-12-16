@@ -1,0 +1,53 @@
+createOrReplace
+
+	ref table 'Revenue %'
+		ref column 'Revenue %'
+			extendedProperty ParameterMetadata = {"version":0}
+
+	ref table 'COGS %'
+		ref column 'COGS %'
+			extendedProperty ParameterMetadata = {"version":0}
+
+	ref table 'Opex %'
+		ref column 'Opex %'
+			extendedProperty ParameterMetadata = {"version":0}
+
+	ref table 'Salary %'
+		ref column 'Salary %'
+			extendedProperty ParameterMetadata = {"version":0}
+
+	ref table 'Headcount %'
+		ref column 'Headcount %'
+			extendedProperty ParameterMetadata = {"version":0}
+
+	ref table 'Tax %'
+		ref column 'Tax %'
+			extendedProperty ParameterMetadata = {"version":0}
+
+	ref table 'Dep Years'
+		ref column 'Dep Years'
+			extendedProperty ParameterMetadata = {"version":0}
+
+	ref table 'Capex %'
+		ref column 'Capex %'
+			extendedProperty ParameterMetadata = {"version":0}
+
+	ref table 'New Debt'
+		ref column 'New Debt'
+			extendedProperty ParameterMetadata = {"version":0}
+
+	ref table 'Debt Interest %'
+		ref column 'Debt Interest %'
+			extendedProperty ParameterMetadata = {"version":0}
+
+	ref table 'Debt Period Yrs'
+		ref column 'Debt Period Yrs'
+			extendedProperty ParameterMetadata = {"version":0}
+
+	ref table 'Receivable % of Revenue'
+		ref column 'Receivable % of Revenue'
+			extendedProperty ParameterMetadata = {"version":0}
+
+	ref table 'Payable % of Opex'
+		ref column 'Payable % of Opex'
+			extendedProperty ParameterMetadata = {"version":0}

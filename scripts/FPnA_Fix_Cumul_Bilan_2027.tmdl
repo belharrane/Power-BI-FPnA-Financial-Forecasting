@@ -1,0 +1,112 @@
+createOrReplace
+
+	ref table Measures_Table
+
+		measure 'Cash (Actual+Forecast) EOP' =
+				VAR _month = MAX ( 'Calendar'[MonthStart] )
+				VAR _last = [Last Actual Month]
+				VAR _actualCash =
+				    CALCULATE (
+				        [BS Amount],
+				        REMOVEFILTERS ( 'Calendar' ),
+				        REMOVEFILTERS ( DimBS_Category ),
+				        DimBS_Category[Category] = "Cash",
+				        'Calendar'[MonthStart] = MIN ( _month, _last )
+				    )
+				VAR _months =
+				    CALCULATETABLE (
+				        VALUES ( 'Calendar'[MonthStart] ),
+				        REMOVEFILTERS ( 'Calendar' ),
+				        'Calendar'[MonthStart] > _last,
+				        'Calendar'[MonthStart] <= _month
+				    )
+				VAR _movement =
+				    SUMX (
+				        _months,
+				        VAR _iterMonth = 'Calendar'[MonthStart]
+				        RETURN
+				            CALCULATE (
+				                [ΔCash (Actual+Forecast)],
+				                REMOVEFILTERS ( 'Calendar' ),
+				                'Calendar'[MonthStart] = _iterMonth
+				            )
+				    )
+				VAR _opening =
+				    CALCULATE (
+				        [BS Amount],
+				        REMOVEFILTERS ( 'Calendar' ),
+				        REMOVEFILTERS ( DimBS_Category ),
+				        DimBS_Category[Category] = "Cash",
+				        'Calendar'[MonthStart] = _last
+				    )
+				RETURN IF ( _month <= _last, _actualCash, _opening + _movement )
+			displayFolder: Forecast\Balance Sheet
+			formatString: #,0.00;(#,0.00);–
+
+		measure 'Net PPE (Actual+Forecast) EOP' =
+				VAR _month = MAX ( 'Calendar'[MonthStart] )
+				VAR _last = [Last Actual Month]
+				VAR _initial =
+				    CALCULATE (
+				        [BS Amount],
+				        REMOVEFILTERS ( 'Calendar' ),
+				        REMOVEFILTERS ( DimBS_Category ),
+				        DimBS_Category[Category] = "Net PPE",
+				        'Calendar'[MonthStart] = MIN ( _month, _last )
+				    )
+				VAR _months =
+				    CALCULATETABLE (
+				        VALUES ( 'Calendar'[MonthStart] ),
+				        REMOVEFILTERS ( 'Calendar' ),
+				        'Calendar'[MonthStart] > _last,
+				        'Calendar'[MonthStart] <= _month
+				    )
+				VAR _movement =
+				    SUMX (
+				        _months,
+				        VAR _iterMonth = 'Calendar'[MonthStart]
+				        RETURN
+				            CALCULATE (
+				                - [Capex (Forecast Only)]
+				                    + [Existing PPE Depreciation (Forecast Only)]
+				                    + [New Capex Depreciation (Month)],
+				                REMOVEFILTERS ( 'Calendar' ),
+				                'Calendar'[MonthStart] = _iterMonth
+				            )
+				    )
+				RETURN IF ( _month <= _last, _initial, _initial + _movement )
+			displayFolder: Forecast\Balance Sheet
+			formatString: #,0.00;(#,0.00);–
+
+		measure 'Retained Earnings (Actual+Forecast) EOP' =
+				VAR _month = MAX ( 'Calendar'[MonthStart] )
+				VAR _last = [Last Actual Month]
+				VAR _base =
+				    CALCULATE (
+				        [BS Amount],
+				        REMOVEFILTERS ( 'Calendar' ),
+				        REMOVEFILTERS ( DimBS_Category ),
+				        DimBS_Category[Category] = "Retained Earnings",
+				        'Calendar'[MonthStart] = MIN ( _month, _last )
+				    )
+				VAR _months =
+				    CALCULATETABLE (
+				        VALUES ( 'Calendar'[MonthStart] ),
+				        REMOVEFILTERS ( 'Calendar' ),
+				        'Calendar'[MonthStart] > _last,
+				        'Calendar'[MonthStart] <= _month
+				    )
+				VAR _income =
+				    SUMX (
+				        _months,
+				        VAR _iterMonth = 'Calendar'[MonthStart]
+				        RETURN
+				            CALCULATE (
+				                [Net Income (Actual+Forecast)],
+				                REMOVEFILTERS ( 'Calendar' ),
+				                'Calendar'[MonthStart] = _iterMonth
+				            )
+				    )
+				RETURN IF ( _month <= _last, _base, _base + _income )
+			displayFolder: Forecast\Balance Sheet
+			formatString: #,0.00;(#,0.00);–

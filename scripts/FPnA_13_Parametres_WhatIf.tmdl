@@ -1,0 +1,196 @@
+createOrReplace
+
+	table 'Revenue %'
+		measure 'Revenue % Value' = SELECTEDVALUE ( 'Revenue %'[Revenue %], 0.0 )
+			formatString: 0%
+
+		column 'Revenue %'
+			dataType: double
+			formatString: 0%
+			summarizeBy: none
+			isNameInferred
+			sourceColumn: [Revenue %]
+
+		partition 'Revenue %' = calculated
+			mode: import
+			source = SELECTCOLUMNS ( GENERATESERIES ( -1.0, 1.0, 0.01 ), "Revenue %", [Value] )
+
+	table 'COGS %'
+		measure 'COGS % Value' = SELECTEDVALUE ( 'COGS %'[COGS %], 0.0 )
+			formatString: 0%
+
+		column 'COGS %'
+			dataType: double
+			formatString: 0%
+			summarizeBy: none
+			isNameInferred
+			sourceColumn: [COGS %]
+
+		partition 'COGS %' = calculated
+			mode: import
+			source = SELECTCOLUMNS ( GENERATESERIES ( -1.0, 1.0, 0.01 ), "COGS %", [Value] )
+
+	table 'Opex %'
+		measure 'Opex % Value' = SELECTEDVALUE ( 'Opex %'[Opex %], 0.0 )
+			formatString: 0%
+
+		column 'Opex %'
+			dataType: double
+			formatString: 0%
+			summarizeBy: none
+			isNameInferred
+			sourceColumn: [Opex %]
+
+		partition 'Opex %' = calculated
+			mode: import
+			source = SELECTCOLUMNS ( GENERATESERIES ( -1.0, 1.0, 0.01 ), "Opex %", [Value] )
+
+	table 'Salary %'
+		measure 'Salary % Value' = SELECTEDVALUE ( 'Salary %'[Salary %], 0.0 )
+			formatString: 0%
+
+		column 'Salary %'
+			dataType: double
+			formatString: 0%
+			summarizeBy: none
+			isNameInferred
+			sourceColumn: [Salary %]
+
+		partition 'Salary %' = calculated
+			mode: import
+			source = SELECTCOLUMNS ( GENERATESERIES ( -1.0, 1.0, 0.01 ), "Salary %", [Value] )
+
+	table 'Headcount %'
+		measure 'Headcount % Value' = SELECTEDVALUE ( 'Headcount %'[Headcount %], 0.0 )
+			formatString: 0%
+
+		column 'Headcount %'
+			dataType: double
+			formatString: 0%
+			summarizeBy: none
+			isNameInferred
+			sourceColumn: [Headcount %]
+
+		partition 'Headcount %' = calculated
+			mode: import
+			source = SELECTCOLUMNS ( GENERATESERIES ( -1.0, 1.0, 0.01 ), "Headcount %", [Value] )
+
+	table 'Tax %'
+		measure 'Tax % Value' = SELECTEDVALUE ( 'Tax %'[Tax %], 0.2 )
+			formatString: 0%
+
+		column 'Tax %'
+			dataType: double
+			formatString: 0%
+			summarizeBy: none
+			isNameInferred
+			sourceColumn: [Tax %]
+
+		partition 'Tax %' = calculated
+			mode: import
+			source = SELECTCOLUMNS ( GENERATESERIES ( 0.0, 1.0, 0.01 ), "Tax %", [Value] )
+
+	table 'Dep Years'
+		measure 'Dep Years Value' = SELECTEDVALUE ( 'Dep Years'[Dep Years], 5 )
+			formatString: 0
+
+		column 'Dep Years'
+			dataType: int64
+			formatString: 0
+			summarizeBy: none
+			isNameInferred
+			sourceColumn: [Dep Years]
+
+		partition 'Dep Years' = calculated
+			mode: import
+			source = SELECTCOLUMNS ( GENERATESERIES ( 1, 20, 1 ), "Dep Years", [Value] )
+
+	table 'Capex %'
+		measure 'Capex % Value' = SELECTEDVALUE ( 'Capex %'[Capex %], 0.0 )
+			formatString: 0%
+
+		column 'Capex %'
+			dataType: double
+			formatString: 0%
+			summarizeBy: none
+			isNameInferred
+			sourceColumn: [Capex %]
+
+		partition 'Capex %' = calculated
+			mode: import
+			source = SELECTCOLUMNS ( GENERATESERIES ( -1.0, 1.0, 0.01 ), "Capex %", [Value] )
+
+	table 'New Debt'
+		measure 'New Debt Value' = SELECTEDVALUE ( 'New Debt'[New Debt], 0 )
+			formatString: #,##0
+
+		column 'New Debt'
+			dataType: int64
+			formatString: #,##0
+			summarizeBy: none
+			isNameInferred
+			sourceColumn: [New Debt]
+
+		partition 'New Debt' = calculated
+			mode: import
+			source = SELECTCOLUMNS ( GENERATESERIES ( 0, 5000000, 100000 ), "New Debt", [Value] )
+
+	table 'Debt Interest %'
+		measure 'Debt Interest % Value' = SELECTEDVALUE ( 'Debt Interest %'[Debt Interest %], 0.0 )
+			formatString: 0.0%
+
+		column 'Debt Interest %'
+			dataType: double
+			formatString: 0.0%
+			summarizeBy: none
+			isNameInferred
+			sourceColumn: [Debt Interest %]
+
+		partition 'Debt Interest %' = calculated
+			mode: import
+			source = SELECTCOLUMNS ( GENERATESERIES ( 0.0, 0.2, 0.005 ), "Debt Interest %", [Value] )
+
+	table 'Debt Period Yrs'
+		measure 'Debt Period Yrs Value' = SELECTEDVALUE ( 'Debt Period Yrs'[Debt Period Yrs], 8 )
+			formatString: 0
+
+		column 'Debt Period Yrs'
+			dataType: int64
+			formatString: 0
+			summarizeBy: none
+			isNameInferred
+			sourceColumn: [Debt Period Yrs]
+
+		partition 'Debt Period Yrs' = calculated
+			mode: import
+			source = SELECTCOLUMNS ( GENERATESERIES ( 1, 20, 1 ), "Debt Period Yrs", [Value] )
+
+	table 'Receivable % of Revenue'
+		measure 'Receivable % of Revenue Value' = SELECTEDVALUE ( 'Receivable % of Revenue'[Receivable % of Revenue], 0.08 )
+			formatString: 0%
+
+		column 'Receivable % of Revenue'
+			dataType: double
+			formatString: 0%
+			summarizeBy: none
+			isNameInferred
+			sourceColumn: [Receivable % of Revenue]
+
+		partition 'Receivable % of Revenue' = calculated
+			mode: import
+			source = SELECTCOLUMNS ( GENERATESERIES ( 0.0, 0.3, 0.01 ), "Receivable % of Revenue", [Value] )
+
+	table 'Payable % of Opex'
+		measure 'Payable % of Opex Value' = SELECTEDVALUE ( 'Payable % of Opex'[Payable % of Opex], 0.08 )
+			formatString: 0%
+
+		column 'Payable % of Opex'
+			dataType: double
+			formatString: 0%
+			summarizeBy: none
+			isNameInferred
+			sourceColumn: [Payable % of Opex]
+
+		partition 'Payable % of Opex' = calculated
+			mode: import
+			source = SELECTCOLUMNS ( GENERATESERIES ( 0.0, 0.3, 0.01 ), "Payable % of Opex", [Value] )

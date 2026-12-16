@@ -1,0 +1,216 @@
+createOrReplace
+
+	ref table Measures_Table
+		measure 'Capex Base (Monthly Avg Last Actual Year)' =
+				VAR _lastY = [Last Actual Year]
+				RETURN
+				    - CALCULATE ( [CFI], REMOVEFILTERS ( 'Calendar' ), FILTER ( ALL ( 'Calendar' ), 'Calendar'[Year] = _lastY ) ) / 12
+			displayFolder: Forecast\Capex & Depreciation
+			formatString: #,0.00;(#,0.00);–
+
+		measure 'Capex (Forecast Only)' =
+				VAR _base = [Capex Base (Monthly Avg Last Actual Year)]
+				VAR _g = [Capex % Value]
+				VAR _lastY = [Last Actual Year]
+				RETURN
+				SUMX ( VALUES ( 'Calendar'[MonthStart] ),
+				    VAR _y = YEAR ( 'Calendar'[MonthStart] )
+				    RETURN IF ( _y > _lastY, -_base * POWER ( 1 + _g, _y - _lastY ), BLANK() )
+				)
+			displayFolder: Forecast\Capex & Depreciation
+			formatString: #,0.00;(#,0.00);–
+
+		measure 'Existing PPE Depreciation (Forecast Only)' =
+				VAR _last = [Last Actual Month]
+				RETURN
+				SUMX ( VALUES ( 'Calendar'[MonthStart] ),
+				    VAR _month = 'Calendar'[MonthStart]
+				    VAR _start = EDATE ( _month, -60 )
+				    VAR _end = MIN ( EDATE ( _month, -1 ), _last )
+				    VAR _pool = CALCULATE ( [CFI], REMOVEFILTERS ( 'Calendar' ),
+				        FILTER ( ALL ( 'Calendar' ), 'Calendar'[MonthStart] >= _start && 'Calendar'[MonthStart] <= _end ) )
+				    RETURN IF ( _month > _last, DIVIDE ( _pool, 60 ), BLANK() )
+				)
+			displayFolder: Forecast\Capex & Depreciation
+			formatString: #,0.00;(#,0.00);–
+
+		measure 'New Capex Depreciation (Month)' =
+				VAR _depMonths = [Dep Years Value] * 12
+				VAR _last = [Last Actual Month]
+				RETURN
+				SUMX ( VALUES ( 'Calendar'[MonthStart] ),
+				    VAR _month = 'Calendar'[MonthStart]
+				    VAR _start = EDATE ( _month, -_depMonths )
+				    VAR _end = EDATE ( _month, -1 )
+				    VAR _pool = CALCULATE ( [Capex (Forecast Only)], REMOVEFILTERS ( 'Calendar' ),
+				        FILTER ( ALL ( 'Calendar' ), 'Calendar'[MonthStart] >= _start && 'Calendar'[MonthStart] <= _end ) )
+				    RETURN IF ( _month > _last, DIVIDE ( _pool, _depMonths ), BLANK() )
+				)
+			displayFolder: Forecast\Capex & Depreciation
+			formatString: #,0.00;(#,0.00);–
+
+		measure 'Debt Start Month' =
+				EDATE ( [Last Actual Month], 1 )
+			displayFolder: Forecast\Debt
+			formatString: yyyy-mm-dd
+
+		measure 'Debt Months' =
+				[Debt Period Yrs Value] * 12
+			displayFolder: Forecast\Debt
+			formatString: 0
+
+		measure 'Debt Interest Monthly' =
+				DIVIDE ( [Debt Interest % Value], 12 )
+			displayFolder: Forecast\Debt
+			formatString: 0.00%
+
+		measure 'Debt Forecast Index' =
+				VAR _this = MIN ( 'Calendar'[MonthStart] )
+				RETURN ( YEAR ( _this ) - YEAR ( [Debt Start Month] ) ) * 12 + MONTH ( _this ) - MONTH ( [Debt Start Month] ) + 1
+			displayFolder: Forecast\Debt
+			formatString: 0
+
+		measure 'Last Actual Debt Balance' =
+				VAR _last = [Last Actual Month]
+				RETURN CALCULATE ( [BS Amount], REMOVEFILTERS ( 'Calendar' ),
+				    REMOVEFILTERS ( DimBS_Category ), DimBS_Category[Category] = "Debt", 'Calendar'[MonthStart] = _last )
+			displayFolder: Forecast\Debt
+			formatString: #,0.00;(#,0.00);–
+
+		measure 'Debt PMT' =
+				VAR _r = [Debt Interest Monthly]
+				VAR _n = [Debt Months]
+				VAR _amount = [New Debt Value]
+				RETURN IF ( _r > 0 && _n > 0, DIVIDE ( _amount * _r, 1 - POWER ( 1 + _r, -_n ) ), DIVIDE ( _amount, _n, 0 ) )
+			displayFolder: Forecast\Debt
+			formatString: #,0.00;(#,0.00);–
+
+		measure 'Debt Balance At Period (Forecast)' =
+				VAR _r = [Debt Interest Monthly]
+				VAR _k = [Debt Forecast Index]
+				VAR _n = [Debt Months]
+				VAR _amt = [New Debt Value]
+				VAR _pmt = [Debt PMT]
+				VAR _pow = POWER ( 1 + _r, _k - 1 )
+				RETURN IF ( _k < 1 || _k > _n, 0,
+				    IF ( _r > 0, _amt * _pow - _pmt * DIVIDE ( _pow - 1, _r ), _amt - _pmt * ( _k - 1 ) ) )
+			displayFolder: Forecast\Debt
+			formatString: #,0.00;(#,0.00);–
+
+		measure 'Debt Opening Balance (BoM)' =
+				VAR _k = [Debt Forecast Index]
+				RETURN IF ( _k < 1, BLANK(),
+				    IF ( _k <= [Debt Months], [Debt Balance At Period (Forecast)], 0 ) )
+			displayFolder: Forecast\Debt
+			formatString: #,0.00;(#,0.00);–
+
+		measure 'Debt Draw Amount (Month)' =
+				VAR _start = [Debt Start Month]
+				RETURN SUMX ( VALUES ( 'Calendar'[MonthStart] ),
+				    IF ( 'Calendar'[MonthStart] = _start, [New Debt Value], 0 ) )
+			displayFolder: Forecast\Debt
+			formatString: #,0.00;(#,0.00);–
+
+		measure 'Debt Payment (Month)' =
+				VAR _start = [Debt Start Month]
+				VAR _n = [Debt Months]
+				VAR _pmt = [Debt PMT]
+				RETURN SUMX ( VALUES ( 'Calendar'[MonthStart] ),
+				    VAR _month = 'Calendar'[MonthStart]
+				    VAR _k = ( YEAR ( _month ) - YEAR ( _start ) ) * 12 + MONTH ( _month ) - MONTH ( _start ) + 1
+				    RETURN IF ( _k >= 1 && _k <= _n, -_pmt, 0 ) )
+			displayFolder: Forecast\Debt
+			formatString: #,0.00;(#,0.00);–
+
+		measure 'Debt Interest Amount (Month)' =
+				VAR _start = [Debt Start Month]
+				VAR _n = [Debt Months]
+				VAR _r = [Debt Interest Monthly]
+				RETURN SUMX ( VALUES ( 'Calendar'[MonthStart] ),
+				    VAR _month = 'Calendar'[MonthStart]
+				    VAR _k = ( YEAR ( _month ) - YEAR ( _start ) ) * 12 + MONTH ( _month ) - MONTH ( _start ) + 1
+				    VAR _opening = CALCULATE ( [Debt Opening Balance (BoM)] )
+				    RETURN IF ( _k >= 1 && _k <= _n, -_opening * _r, 0 ) )
+			displayFolder: Forecast\Debt
+			formatString: #,0.00;(#,0.00);–
+
+		measure 'Debt Principal Repayment (Month)' =
+				[Debt Payment (Month)] - [Debt Interest Amount (Month)]
+			displayFolder: Forecast\Debt
+			formatString: #,0.00;(#,0.00);–
+
+		measure 'Debt Closing Balance (EoM)' =
+				VAR _start = [Debt Start Month]
+				VAR _n = [Debt Months]
+				RETURN SUMX ( VALUES ( 'Calendar'[MonthStart] ),
+				    VAR _month = 'Calendar'[MonthStart]
+				    VAR _k = ( YEAR ( _month ) - YEAR ( _start ) ) * 12 + MONTH ( _month ) - MONTH ( _start ) + 1
+				    RETURN IF ( _k < 1, BLANK(), IF ( _k > _n, 0,
+				        MAX ( 0, CALCULATE ( [Debt Opening Balance (BoM)] ) + CALCULATE ( [Debt Principal Repayment (Month)] ) ) ) )
+				)
+			displayFolder: Forecast\Debt
+			formatString: #,0.00;(#,0.00);–
+
+		measure 'Debt Balance (Actual+Forecast)' =
+				VAR _last = [Last Actual Month]
+				RETURN SUMX ( VALUES ( 'Calendar'[MonthStart] ),
+				    VAR _month = 'Calendar'[MonthStart]
+				    RETURN IF ( _month <= _last,
+				        CALCULATE ( [BS Amount], REMOVEFILTERS ( DimBS_Category ), DimBS_Category[Category] = "Debt" ),
+				        CALCULATE ( [Debt Closing Balance (EoM)] ) ) )
+			displayFolder: Forecast\Debt
+			formatString: #,0.00;(#,0.00);–
+
+		measure 'Interest Expense (Forecast only)' =
+				[Debt Interest Amount (Month)]
+			displayFolder: Forecast\P&L
+			formatString: #,0.00;(#,0.00);–
+
+		measure 'D&A (Actual+Forecast)' =
+				[D&A] + [Existing PPE Depreciation (Forecast Only)] + [New Capex Depreciation (Month)]
+			displayFolder: Forecast\P&L
+			formatString: #,0.00;(#,0.00);–
+
+		measure 'Capex (Actual+Forecast)' =
+				[Capex] + [Capex (Forecast Only)]
+			displayFolder: Forecast\Capex & Depreciation
+			formatString: #,0.00;(#,0.00);–
+
+		measure 'EBIT (Actual+Forecast)' =
+				[EBITDA (Actual+Forecast)] + [D&A (Actual+Forecast)]
+			displayFolder: Forecast\P&L
+			formatString: #,0.00;(#,0.00);–
+
+		measure 'Interest Expense (Actual+Forecast)' =
+				[Interest Expense] + [Interest Expense (Forecast only)]
+			displayFolder: Forecast\P&L
+			formatString: #,0.00;(#,0.00);–
+
+		measure 'Income Tax Expense (Forecast only)' =
+				VAR _last = [Last Actual Month]
+				RETURN SUMX ( VALUES ( 'Calendar'[MonthStart] ),
+				    VAR _month = 'Calendar'[MonthStart]
+				    VAR _pretax = CALCULATE ( [EBIT (Actual+Forecast)] + [Interest Expense (Actual+Forecast)] )
+				    RETURN IF ( _month > _last && _pretax > 0, -_pretax * [Tax % Value], 0 )
+				)
+			displayFolder: Forecast\P&L
+			formatString: #,0.00;(#,0.00);–
+
+		measure 'Income Tax Expense (Actual+Forecast)' =
+				[Income Tax Expense] + [Income Tax Expense (Forecast only)]
+			displayFolder: Forecast\P&L
+			formatString: #,0.00;(#,0.00);–
+
+		measure 'Net Income (Actual+Forecast)' =
+				[EBIT (Actual+Forecast)] + [Interest Expense (Actual+Forecast)] + [Income Tax Expense (Actual+Forecast)]
+			displayFolder: Forecast\P&L
+			formatString: #,0.00;(#,0.00);–
+
+		measure 'Headcount (Actual+Forecast)' =
+				VAR _last = [Last Actual Month]
+				RETURN SUMX ( VALUES ( 'Calendar'[MonthStart] ),
+				    VAR _month = 'Calendar'[MonthStart]
+				    RETURN IF ( _month <= _last, CALCULATE ( [Headcount (EOP)] ), CALCULATE ( [Headcount Forecast (only)] ) )
+				)
+			displayFolder: Forecast\P&L
+			formatString: 0
